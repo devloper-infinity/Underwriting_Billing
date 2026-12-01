@@ -12,17 +12,24 @@ namespace Vendor_Portal.BDM
     public partial class BDM : System.Web.UI.MasterPage
     {
         public string DisplayFirstName { get; private set; }
+        public bool HasFullBdmAccess { get; private set; }
+
+        private static bool IsFullAccessEmployee(int employeeId)
+        {
+            return employeeId == 235 || employeeId == 5 || employeeId == 8128 || employeeId == 12;
+        }
 
         protected void Page_Load(object sender, EventArgs e)
         {
             int employeeId = int.Parse(HttpContext.Current.User.Identity.Name.ToString());
+            HasFullBdmAccess = IsFullAccessEmployee(employeeId);
             DisplayFirstName = GetFirstName(employeeId);
-            if (employeeId == 9978 || employeeId == 9977 || employeeId == 9976 || employeeId == 8967)
+            if (!HasFullBdmAccess)
             {
-                costingMaster.Style.Add("display", "none");
-                //payingEntity.Style.Add("display", "none");
+                costingMaster.Style.Add("display", "");
                 mergebilling.Style.Add("display", "none");
                 reports.Style.Add("display", "none");
+                dailyVolume.Visible = false;
             }
             else if (employeeId == 12)
             {
@@ -45,7 +52,13 @@ namespace Vendor_Portal.BDM
         private string GetFirstName(int employeeId)
         {
             string cached = Convert.ToString(Session["FirstName"]);
-            if (!String.IsNullOrWhiteSpace(cached)) return cached;
+            int cachedEmployeeId;
+            bool cacheBelongsToCurrentUser = Int32.TryParse(Convert.ToString(Session["FirstName.EmployeeId"]), out cachedEmployeeId)
+                && cachedEmployeeId == employeeId;
+            if (cacheBelongsToCurrentUser && !String.IsNullOrWhiteSpace(cached)) return cached;
+
+            Session.Remove("FirstName");
+            Session.Remove("FirstName.EmployeeId");
             DataTable user = new bllLogin().GetUserInformation(employeeId);
             if (user != null && user.Rows.Count > 0)
             {
@@ -57,6 +70,7 @@ namespace Vendor_Portal.BDM
                     if (value.Length == 0) continue;
                     cached = value.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)[0];
                     Session["FirstName"] = cached;
+                    Session["FirstName.EmployeeId"] = employeeId;
                     return cached;
                 }
             }

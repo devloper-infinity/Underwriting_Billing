@@ -20,6 +20,12 @@ namespace Vendor_Portal
         {
             get { return string.Equals(ConfigurationManager.AppSettings["Mfa:Enabled"], "true", StringComparison.OrdinalIgnoreCase); }
         }
+
+        private static bool IsPortalAuthorized(long employeeId)
+        {
+            return employeeId == 8128 || employeeId == 235 || employeeId == 5
+                || employeeId == 12 || employeeId == 9771 || employeeId == 209;
+        }
         private string returnUrl
         {
             get
@@ -45,6 +51,16 @@ namespace Vendor_Portal
 
             if (HttpContext.Current.User.Identity.IsAuthenticated)
             {
+                long authenticatedEmployeeId;
+                if (!Int64.TryParse(HttpContext.Current.User.Identity.Name, out authenticatedEmployeeId)
+                    || !IsPortalAuthorized(authenticatedEmployeeId))
+                {
+                    FormsAuthentication.SignOut();
+                    Session.Clear();
+                    ShowError("You are not authorised.");
+                    return;
+                }
+
                 if (string.IsNullOrEmpty(returnUrl))
                 {
                     string restFlag = Convert.ToString(Session["resetFlg"]);
@@ -144,6 +160,14 @@ namespace Vendor_Portal
                     if (usr.Rows.Count <= 0)
                         usr = bllLogin.GetUserById(ReturnValue, Filter.SQLInjectionFilter(userID), Filter.SQLInjectionFilter(pwd));
                     long employeeId = Convert.ToInt64(usr.Rows[0]["EmployeeId"]);
+                    if (!IsPortalAuthorized(employeeId))
+                    {
+                        FormsAuthentication.SignOut();
+                        ClearMfaChallenge();
+                        ShowError("You are not authorised.");
+                        return;
+                    }
+
                     string role = Convert.ToString(usr.Rows[0]["Role"]);
                     bool mustResetPassword = pwd.IndexOf("INFINITY", StringComparison.OrdinalIgnoreCase) >= 0;
 
@@ -242,6 +266,18 @@ namespace Vendor_Portal
 
         private void CompleteSignIn(long employeeId, string role, bool rememberMe, bool mustResetPassword)
         {
+            if (!IsPortalAuthorized(employeeId))
+            {
+                FormsAuthentication.SignOut();
+                ClearMfaChallenge();
+                credentialsPanel.Visible = true;
+                mfaPanel.Visible = false;
+                ShowError("You are not authorised.");
+                return;
+            }
+
+            Session.Remove("FirstName");
+            Session.Remove("FirstName.EmployeeId");
             FormsAuthenticationTicket ticket = new FormsAuthenticationTicket(1, employeeId.ToString(), DateTime.Now,
                 DateTime.Now.AddMinutes(30), rememberMe, role, FormsAuthentication.FormsCookiePath);
             HttpCookie authCookie = new HttpCookie(FormsAuthentication.FormsCookieName, FormsAuthentication.Encrypt(ticket));

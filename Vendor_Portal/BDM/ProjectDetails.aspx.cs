@@ -2,6 +2,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Data;
+using System.Data.SqlClient;
 using System.IO;
 using System.Linq;
 using System.Web;
@@ -15,14 +16,13 @@ namespace Vendor_Portal.BDM
 {
     public partial class ProjectDetails : System.Web.UI.Page
     {
-        static string NewFileName_scope = "";
-        static string NewFileName_agreement = "";
-        static string NewFileName_sla = "";
-        static string GUIDFile = "";
-        static string FolderPath = "";
+        public bool CanViewDealAndRateTabs { get; private set; }
+
         protected void Page_Load(object sender, EventArgs e)
         {
-            FolderPath = Server.MapPath(@"~\ProjectDocuments");
+            int employeeId;
+            CanViewDealAndRateTabs = Int32.TryParse(HttpContext.Current.User.Identity.Name, out employeeId)
+                && (employeeId == 235 || employeeId == 5 || employeeId == 8128 || employeeId == 12);
             try
             {
                 HttpContext postedContext = HttpContext.Current;
@@ -39,7 +39,9 @@ namespace Vendor_Portal.BDM
                 string file_Name = Guid.NewGuid().ToString() + "_" + DateTime.Now.Day + DateTime.Now.Month + DateTime.Now.Year + ext;
                 if (file.FileName.Contains("ScopeDoc_"))
                 {
-                    NewFileName_scope = Server.MapPath("..//TempFiles//" + "ScopeDoc_" + file_Name);
+                    string NewFileName_scope = Server.MapPath("..//TempFiles//" + "ScopeDoc_" + file_Name);
+                    Session["SalesScopeTempFile"] = NewFileName_scope;
+                    Session["SalesScopeOriginalFile"] = Path.GetFileName(file.FileName).Replace("ScopeDoc_", "");
                     FileStream objfilestream = new FileStream(NewFileName_scope, FileMode.Create, FileAccess.ReadWrite);
                     objfilestream.Write(binaryWriteArray, 0,
                     binaryWriteArray.Length);
@@ -47,7 +49,9 @@ namespace Vendor_Portal.BDM
                 }
                 if (file.FileName.Contains("AgreementDoc_"))
                 {
-                    NewFileName_agreement = Server.MapPath("..//TempFiles//" + "AgreementDoc_" + file_Name);
+                    string NewFileName_agreement = Server.MapPath("..//TempFiles//" + "AgreementDoc_" + file_Name);
+                    Session["SalesNDATempFile"] = NewFileName_agreement;
+                    Session["SalesNDAOriginalFile"] = Path.GetFileName(file.FileName).Replace("AgreementDoc_", "");
                     FileStream objfilestream = new FileStream(NewFileName_agreement, FileMode.Create, FileAccess.ReadWrite);
                     objfilestream.Write(binaryWriteArray, 0,
                     binaryWriteArray.Length);
@@ -55,7 +59,9 @@ namespace Vendor_Portal.BDM
                 }
                 if (file.FileName.Contains("SLADoc_"))
                 {
-                    NewFileName_sla = Server.MapPath("..//TempFiles//" + "SLADoc_" + file_Name);
+                    string NewFileName_sla = Server.MapPath("..//TempFiles//" + "SLADoc_" + file_Name);
+                    Session["SalesMSATempFile"] = NewFileName_sla;
+                    Session["SalesMSAOriginalFile"] = Path.GetFileName(file.FileName).Replace("SLADoc_", "");
                     FileStream objfilestream = new FileStream(NewFileName_sla, FileMode.Create, FileAccess.ReadWrite);
                     objfilestream.Write(binaryWriteArray, 0,
                     binaryWriteArray.Length);
@@ -240,9 +246,102 @@ namespace Vendor_Portal.BDM
         }
 
         [WebMethod]
+        public static string GetSalesDocumentHistory(int ProjectID, string ProjectName)
+        {
+            List<Dictionary<string, object>> rows = new List<Dictionary<string, object>>();
+            try
+            {
+                DataTable documents = new bllTracking().GetSalesDocumentHistory(ProjectID);
+                if (documents != null)
+                {
+                    foreach (DataRow document in documents.Rows)
+                    {
+                        rows.Add(new Dictionary<string, object>
+                        {
+                            { "DocumentType", document["DocumentType"] },
+                            { "OriginalFileName", document["OriginalFileName"] },
+                            { "DateAdded", document["DateAdded"] },
+                            { "AddedBy", documents.Columns.Contains("AddedBy") ? ResolveUserCode(document["AddedBy"]) : "" },
+                            { "DownloadUrl", VirtualPathUtility.ToAbsolute(Convert.ToString(document["FilePath"])) }
+                        });
+                    }
+                }
+            }
+            catch (SqlException) { }
+
+            AddPhysicalDocumentHistory(rows, ProjectName);
+
+            JavaScriptSerializer serializer = new JavaScriptSerializer();
+            serializer.MaxJsonLength = int.MaxValue;
+            return serializer.Serialize(rows);
+        }
+
+        private static void AddPhysicalDocumentHistory(List<Dictionary<string, object>> rows, string projectName)
+        {
+            if (String.IsNullOrWhiteSpace(projectName)) return;
+
+            string documentRoot = HttpContext.Current.Server.MapPath("~/ProjectDocuments");
+            string projectPath = Path.GetFullPath(Path.Combine(documentRoot, projectName));
+            string rootPrefix = Path.GetFullPath(documentRoot).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            if (!projectPath.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase)) return;
+
+            string[,] documentTypes = { { "Scope", "Scope Document" }, { "NDA", "NDA" }, { "MSA", "MSA" } };
+            for (int i = 0; i < documentTypes.GetLength(0); i++)
+            {
+                string folder = Path.Combine(projectPath, documentTypes[i, 0]);
+                if (!Directory.Exists(folder)) continue;
+
+                foreach (FileInfo file in new DirectoryInfo(folder).GetFiles())
+                {
+                    string relativePath = file.FullName.Substring(documentRoot.TrimEnd(Path.DirectorySeparatorChar).Length)
+                        .TrimStart(Path.DirectorySeparatorChar).Replace(Path.DirectorySeparatorChar, '/');
+                    string downloadUrl = VirtualPathUtility.ToAbsolute("~/ProjectDocuments/" + relativePath);
+                    bool alreadyAdded = rows.Any(row => String.Equals(
+                        Convert.ToString(row["DownloadUrl"]), downloadUrl, StringComparison.OrdinalIgnoreCase));
+                    if (alreadyAdded) continue;
+
+                    rows.Add(new Dictionary<string, object>
+                    {
+                        { "DocumentType", documentTypes[i, 1] },
+                        { "OriginalFileName", file.Name },
+                        { "DateAdded", file.CreationTime },
+                        { "AddedBy", "" },
+                        { "DownloadUrl", downloadUrl }
+                    });
+                }
+            }
+        }
+
+        private static string ResolveUserCode(object addedBy)
+        {
+            int employeeId;
+            if (!Int32.TryParse(Convert.ToString(addedBy), out employeeId))
+                return Convert.ToString(addedBy);
+
+            DataTable user = new bllLogin().GetUserInformation(employeeId);
+            if (user == null || user.Rows.Count == 0)
+                return Convert.ToString(addedBy);
+
+            string[] userCodeColumns = { "UserCode", "User_Code", "Code", "Username", "UserName", "LoginID", "EmployeeCode", "Employee_Code" };
+            foreach (string column in userCodeColumns)
+            {
+                if (!user.Columns.Contains(column)) continue;
+                string userCode = Convert.ToString(user.Rows[0][column]).Trim();
+                if (userCode.Length > 0) return userCode;
+            }
+
+            return Convert.ToString(addedBy);
+        }
+
+        [WebMethod(EnableSession = true)]
         public static int AddSalesInformation(int projectApprovalID, string ProjectName, int BDM, string Scope, string ExpectedVolume, string ExpectedStartDate, string isNDA, string NDAStartDate, string NDAENdDate, string NDAClient, string NDAInfinity, string isSLA, string SLAStartDate, string SLAEndDate, string SLAClient, string SLAInfinity, string ProjectStatus, string Duration, string Remark, string RateRevisionDate)
         {
             int returnvalue = 0;
+            List<Dictionary<string, string>> uploadedDocuments = new List<Dictionary<string, string>>();
+            string NewFileName_scope = Convert.ToString(HttpContext.Current.Session["SalesScopeTempFile"]);
+            string NewFileName_agreement = Convert.ToString(HttpContext.Current.Session["SalesNDATempFile"]);
+            string NewFileName_sla = Convert.ToString(HttpContext.Current.Session["SalesMSATempFile"]);
+            string FolderPath = HttpContext.Current.Server.MapPath(@"~\ProjectDocuments");
             Hashtable htParam = new Hashtable();
             htParam.Add("ProjectApproval_Id", projectApprovalID);
             htParam.Add("ProcessName", "");
@@ -313,6 +412,12 @@ namespace Vendor_Portal.BDM
                 File.Copy(NewFileName_scope, FileName);
 
                 htParam.Add("ScopeDocument", FileName);
+                uploadedDocuments.Add(new Dictionary<string, string>
+                {
+                    { "DocumentType", "Scope Document" },
+                    { "FilePath", "~/ProjectDocuments/" + projName + "/Scope/" + Path.GetFileName(FileName) },
+                    { "OriginalFileName", Convert.ToString(HttpContext.Current.Session["SalesScopeOriginalFile"]) }
+                });
             }
             else
                 htParam.Add("ScopeDocument", "");
@@ -338,6 +443,12 @@ namespace Vendor_Portal.BDM
                 File.Copy(NewFileName_agreement, FileName);
 
                 htParam.Add("LogoPathNDA", FileName);
+                uploadedDocuments.Add(new Dictionary<string, string>
+                {
+                    { "DocumentType", "NDA" },
+                    { "FilePath", "~/ProjectDocuments/" + projName + "/NDA/" + Path.GetFileName(FileName) },
+                    { "OriginalFileName", Convert.ToString(HttpContext.Current.Session["SalesNDAOriginalFile"]) }
+                });
             }
             else
                 htParam.Add("LogoPathNDA", "");
@@ -362,12 +473,35 @@ namespace Vendor_Portal.BDM
                 File.Copy(NewFileName_sla, FileName);
 
                 htParam.Add("LogoPathMSA", FileName);
+                uploadedDocuments.Add(new Dictionary<string, string>
+                {
+                    { "DocumentType", "MSA" },
+                    { "FilePath", "~/ProjectDocuments/" + projName + "/MSA/" + Path.GetFileName(FileName) },
+                    { "OriginalFileName", Convert.ToString(HttpContext.Current.Session["SalesMSAOriginalFile"]) }
+                });
             }
             else
                 htParam.Add("LogoPathMSA", "");
 
 
             returnvalue = new bllTracking().InsertSalesInformation(htParam);
+            if (returnvalue > 0)
+            {
+                int addedBy = int.Parse(HttpContext.Current.User.Identity.Name);
+                bllTracking tracking = new bllTracking();
+                try
+                {
+                    foreach (Dictionary<string, string> document in uploadedDocuments)
+                        tracking.InsertSalesDocumentHistory(projectApprovalID, document["DocumentType"], document["FilePath"], document["OriginalFileName"], addedBy);
+                }
+                catch (SqlException) { }
+                HttpContext.Current.Session.Remove("SalesScopeTempFile");
+                HttpContext.Current.Session.Remove("SalesScopeOriginalFile");
+                HttpContext.Current.Session.Remove("SalesNDATempFile");
+                HttpContext.Current.Session.Remove("SalesNDAOriginalFile");
+                HttpContext.Current.Session.Remove("SalesMSATempFile");
+                HttpContext.Current.Session.Remove("SalesMSAOriginalFile");
+            }
             return returnvalue;
         }
     }

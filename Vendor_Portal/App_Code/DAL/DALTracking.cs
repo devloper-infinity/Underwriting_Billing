@@ -976,6 +976,22 @@ namespace Vendor_Portal.App_Code.DAL
             DataTable dt = SQLHelper.ExecuteDataTableCmd_billing(cmd);
             return dt;
         }
+        public DataTable GetSalesDocumentHistory(int ProjectApprovalId)
+        {
+            SqlCommand cmd = SQLHelper.GetCommand(System.Data.CommandType.StoredProcedure, "usp_Billing_GetSalesDocumentHistory");
+            SQLHelper.AddParamToSQLCmd(cmd, "@ProjectApprovalId", System.Data.SqlDbType.BigInt, 0, System.Data.ParameterDirection.Input, ProjectApprovalId);
+            return SQLHelper.ExecuteDataTableCmd_billing(cmd);
+        }
+        public void InsertSalesDocumentHistory(int ProjectApprovalId, string DocumentType, string FilePath, string OriginalFileName, int AddedBy)
+        {
+            SqlCommand cmd = SQLHelper.GetCommand(System.Data.CommandType.StoredProcedure, "usp_Billing_InsertSalesDocumentHistory");
+            SQLHelper.AddParamToSQLCmd(cmd, "@ProjectApprovalId", System.Data.SqlDbType.BigInt, 0, System.Data.ParameterDirection.Input, ProjectApprovalId);
+            SQLHelper.AddParamToSQLCmd(cmd, "@DocumentType", System.Data.SqlDbType.NVarChar, 50, System.Data.ParameterDirection.Input, DocumentType);
+            SQLHelper.AddParamToSQLCmd(cmd, "@FilePath", System.Data.SqlDbType.NVarChar, 4000, System.Data.ParameterDirection.Input, FilePath);
+            SQLHelper.AddParamToSQLCmd(cmd, "@OriginalFileName", System.Data.SqlDbType.NVarChar, 500, System.Data.ParameterDirection.Input, OriginalFileName);
+            SQLHelper.AddParamToSQLCmd(cmd, "@AddedBy", System.Data.SqlDbType.BigInt, 0, System.Data.ParameterDirection.Input, AddedBy);
+            SQLHelper.ExecuteNonQueryCmdBilling(cmd);
+        }
         public DataTable GetbyProjectApproval_IdReq(int ProjectApproval_Id)
         {
             SqlCommand cmd = SQLHelper.GetCommand(System.Data.CommandType.StoredProcedure, "usp_Billing_GetProjectDetailsByID");
@@ -1933,6 +1949,13 @@ namespace Vendor_Portal.App_Code.DAL
 
             DataTable dt = SQLHelper.ExecuteDataTableCmd_billing(cmd);
             return dt;
+        }
+        public DataSet GetLoanBillingDetailsRevised(int ProjectID, string BillingPeriod)
+        {
+            SqlCommand cmd = SQLHelper.GetCommand(CommandType.StoredProcedure, "usp_GetLoanBillingDetails_Revised");
+            SQLHelper.AddParamToSQLCmd(cmd, "@ProjectID", SqlDbType.Int, 0, ParameterDirection.Input, ProjectID);
+            SQLHelper.AddParamToSQLCmd(cmd, "@BillingPeriod", SqlDbType.NVarChar, 1000, ParameterDirection.Input, BillingPeriod);
+            return SQLHelper.ExecuteDataSetCmd_Billing(cmd);
         }
 
         public DataTable GetDirectBillingAttachment(int TrackingSheetID)

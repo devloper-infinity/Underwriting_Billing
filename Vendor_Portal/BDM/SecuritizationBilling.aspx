@@ -78,6 +78,7 @@
             var datacount = document.getElementById("secbill_data_loancount").value;
             var mikecount = document.getElementById("secbill_mike_loancount").value;
             var relcount = document.getElementById("secbill_rel_loancount").value;
+            var sphcount = document.getElementById("secbill_sph_loancount").value;
             if (phcount == "") phcount = 0;
             if (cccount == "") cccount = 0;
             if (asfcount == "") asfcount = 0;
@@ -86,9 +87,9 @@
             if (ficocount == "") ficocount = 0;
             if (datacount == "") datacount = 0;
             if (mikecount == "") mikecount = 0;
-            if (relcount == "") relcount = 0;
+            if (sphcount == "") sphcount = 0;
             document.getElementById("secbill_total_loancount").value = parseInt(phcount) + parseInt(cccount) + parseInt(asfcount) + parseInt(tpolcount)
-                + parseInt(modcount) + parseInt(ficocount) + parseInt(datacount) + parseInt(mikecount);
+                + parseInt(modcount) + parseInt(ficocount) + parseInt(datacount) + parseInt(mikecount) + parseInt(sphcount);
 
             if (phcount != "") {
                 var phrate = document.getElementById("secbill_ph_rateperfile").innerHTML;
@@ -144,6 +145,12 @@
                     document.getElementById("secbill_rel_total").innerHTML = parseFloat(relcount) * parseFloat(relrate);
                 }
             }
+            if (sphcount != "") {
+                var sphrate = document.getElementById("secbill_sph_rateperfile").innerHTML;
+                if (relrate != "0") {
+                    document.getElementById("secbill_sph_total").innerHTML = parseFloat(sphcount) * parseFloat(sphrate);
+                }
+            }
         }
         function getTotalHours() {
             var phhours = document.getElementById("secbill_ph_hours").value;
@@ -154,6 +161,7 @@
             var ficohours = document.getElementById("secbill_fico_hours").value;
             var datahours = document.getElementById("secbill_data_hours").value;
             var mikehours = document.getElementById("secbill_mike_hours").value;
+            var sphhours = document.getElementById("secbill_sph_hours").value;
             if (phhours == "") phhours = 0;
             if (cchours == "") cchours = 0;
             if (asfhours == "") asfhours = 0;
@@ -162,8 +170,9 @@
             if (ficohours == "") ficohours = 0;
             if (datahours == "") datahours = 0;
             if (mikehours == "") mikehours = 0;
+            if (sphhours == "") sphhours = 0;
             document.getElementById("secbill_total_hours").value = parseFloat(phhours) + parseFloat(cchours) + parseFloat(asfhours) + parseFloat(tpolhours)
-                + parseFloat(modhours) + parseFloat(ficohours) + parseFloat(datahours) + parseFloat(mikehours);
+                + parseFloat(modhours) + parseFloat(ficohours) + parseFloat(datahours) + parseFloat(mikehours) + parseFloat(sphhours);
         }
     </script>
 </asp:Content>
@@ -230,7 +239,7 @@
                                         </td>
                                     </tr>
                                 </table>
-                                <table class="table table-bordered" id="secbill_table" style="display:none;">
+                                <table class="table table-bordered" id="secbill_table" style="display: none;">
                                     <thead>
                                         <tr>
                                             <th>
@@ -565,6 +574,15 @@
                                             </td>
                                             <td style="text-align: center;">
                                                 <input type="number" id="secbill_mike_hours_rate" onchange="getTotalHours();" name="secbill_mike_hours_rate" class="form-control" style="width: 100px; display: inline;" />
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td><b>Supplementary PH Review</b></td>
+                                            <td style="text-align: center;">
+                                                <input type="number" id="secbill_sph_loancount_rate" onchange="getTotalLoans();" name="secbill_sph_loancount_rate" class="form-control" style="width: 100px; display: inline;" />
+                                            </td>
+                                            <td style="text-align: center;">
+                                                <input type="number" id="secbill_sph_hours_rate" onchange="getTotalHours();" name="secbill_sph_hours_rate" class="form-control" style="width: 100px; display: inline;" />
                                             </td>
                                         </tr>
 

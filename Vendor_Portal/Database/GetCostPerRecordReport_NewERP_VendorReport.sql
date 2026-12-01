@@ -48,8 +48,8 @@ CREATE CLUSTERED INDEX IX_BillingData_ProjectID ON #BillingData(ProjectID);
 set @FromDate = '26-'+left(datename(Month,DATEADD(month,-1,cast(@From as date))),3)+'-'+cast(DATEPART(Year,DATEADD(month,-1,cast(@From as date))) as nvarchar(100))                              
 set @ToDate = '25-'+left(datename(Month,cast(@From as date)),3)+'-'+cast(DATEPART(Year,cast(@From as date)) as nvarchar(100))          
         
- select Code, Date, (select ProjectName from Project where ProjectID=tt.Project) as Project,          
-(select ProcessName from Process where ProcessID=tt.Process) as Process, Production, Target into #Production          
+ select Code, Date, (select ProjectName from Project where ProjectID=CONVERT(INT,dbo.ufn_SafeNumeric(CONVERT(NVARCHAR(4000),tt.Project)))) as Project,
+(select ProcessName from Process where ProcessID=CONVERT(INT,dbo.ufn_SafeNumeric(CONVERT(NVARCHAR(4000),tt.Process)))) as Process, Production, Target into #Production
 FROM  dbo.DailyProductvity tt WHERE CAST(Date AS DATETIME) BETWEEN CAST(@FromDate AS DATETIME) AND CAST(@ToDate AS DATETIME)                   
 AND dbo.ufn_SafeNumeric(CONVERT(NVARCHAR(4000),Target)) > 0 and NULLIF(LTRIM(RTRIM(tt.Production)),N'') is not null and Code not in (select Code from EmployeeInfo where Domain=9)          
 select Code, Project, Process, sum(isnull(CONVERT(decimal(18,2),dbo.ufn_SafeNumeric(CONVERT(NVARCHAR(4000),Production))),0)) as Production, sum(isnull(CONVERT(decimal(18,2),dbo.ufn_SafeNumeric(CONVERT(NVARCHAR(4000),Target))),0)) as Target into #Production1 from #Production          
@@ -115,13 +115,13 @@ cast((cast(sum(LoanCount) as decimal(18,2))/cast(sum(Target) as decimal(18,2)))*
 #Prod1 where (Code is not null and Code!='')        
 group by ProjectId, Code, Employee, LocationCode,Process            
 union ALL                   
-select D.Project,D.Code, EC.PsuedoName as Employee, EC.LocationCode, P.ProcessName as Process,           
+select CONVERT(INT,dbo.ufn_SafeNumeric(CONVERT(NVARCHAR(4000),D.Project))) ProjectId,D.Code, EC.PsuedoName as Employee, EC.LocationCode, P.ProcessName as Process,
 sum(isnull(CONVERT(decimal(18,2),dbo.ufn_SafeNumeric(CONVERT(NVARCHAR(4000),D.Target))),0)) as Target, sum(isnull(CONVERT(decimal(18,2),dbo.ufn_SafeNumeric(CONVERT(NVARCHAR(4000),D.Production))),0)) as LoanCount,          
 cast((sum(isnull(CONVERT(decimal(18,2),dbo.ufn_SafeNumeric(CONVERT(NVARCHAR(4000),D.Production))),0))/nullif(sum(isnull(CONVERT(decimal(18,2),dbo.ufn_SafeNumeric(CONVERT(NVARCHAR(4000),D.Target))),0)),0))*cast(100 as decimal(18,2)) as decimal(18,2)) as [Productivity%] from DailyProductvity D                   
 left join EmployeeConfiguration EC on EC.Code=D.Code and EC.EmpConfigrationID=(select Top 1 EmpConfigrationID from EmployeeConfiguration where                   
 Code=EC.Code and (EC.IsDelete=0 or EC.IsDelete is null) order by cast(D.AddedDate as date))                  
-left join Process P on P.ProcessID=D.Process                  
-where cast(D.Date as date) between cast(@FromDate as date) and Cast(@ToDate as date) and D.Process in                   
+left join Process P on P.ProcessID=CONVERT(INT,dbo.ufn_SafeNumeric(CONVERT(NVARCHAR(4000),D.Process)))
+where cast(D.Date as date) between cast(@FromDate as date) and Cast(@ToDate as date) and CONVERT(INT,dbo.ufn_SafeNumeric(CONVERT(NVARCHAR(4000),D.Process))) in
 (select ProcessId from Process where ProcessName in ('BK Search','Clean-up','Inventory','PH-CC Rework','Title and Servicing Side'))            
 group by D.Project,D.Code, EC.PsuedoName, EC.LocationCode, P.ProcessName          
 ) as t                

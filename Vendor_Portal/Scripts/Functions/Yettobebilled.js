@@ -209,7 +209,7 @@ function BindBillingDataGrid_Revised() {
             dataArray = JSON.parse(data.d);
             if (dataArray.length > 0) {
 
-                if (ProjectID == 464) {
+                if (ProjectID == 464 || !(BillingPeriod.includes("~"))) {
                     $.each(dataArray, function (index, value) {
                         TotalCharges += parseFloat(value.TotalCharges);
                     });
@@ -294,6 +294,27 @@ function BindBillingDataGrid_Revised() {
     });
 
     return false;
+}
+
+function BindLoanDetailsGrid_Revised() {
+    const p = new URLSearchParams(window.location.search);
+    const projectId = p.get('ProjectID'), billingPeriod = p.get('BillingPeriod');
+    $.ajax({
+        url: "SentToAccounts_Revised.aspx/GetLoanBillingDetails_Revised",
+        type: "POST",
+        data: JSON.stringify({ ProjectId: parseInt(projectId, 10), BillingPeriod: billingPeriod }),
+        dataType: "json", contentType: "application/json; charset=utf-8",
+        success: function (response) {
+            var rows = JSON.parse(response.d), columns = [];
+            if ($.fn.dataTable.isDataTable('#senttoaccount_loan_details_table')) $('#senttoaccount_loan_details_table').DataTable().destroy();
+            if (rows.length) $.each(Object.keys(rows[0]), function (_, name) { columns.push({ data: name, title: name, defaultContent: '' }); });
+            $('#senttoaccount_loan_details_table').DataTable({
+                dom: 'Bftip', destroy: true, paging: false, ordering: false, processing: true,
+                scrollX: true, scrollY: '350px', scrollCollapse: true, data: rows, columns: columns,
+                buttons: [{ extend: 'excelHtml5', title: (p.get('ProjectName') || '') + '-' + billingPeriod + '-Loan Details', autoFilter: true }]
+            });
+        }
+    });
 }
 
 function senttoaccount_bindActualLoanCount(ProjectID, BillingPeriod) {

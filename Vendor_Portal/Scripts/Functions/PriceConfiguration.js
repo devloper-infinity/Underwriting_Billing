@@ -421,6 +421,7 @@ function secrel_cost_submit() {
     var datacountrate = document.getElementById("secbill_data_loancount_rate").value;
     var mikecountrate = document.getElementById("secbill_mike_loancount_rate").value;
     var relcountrate = document.getElementById("secbill_rel_loancount_rate").value;
+    var sphcountrate = document.getElementById("secbill_sph_loancount_rate").value;
 
     var phhourate = document.getElementById("secbill_ph_hours_rate").value;
     var cchourate = document.getElementById("secbill_cc_hours_rate").value;
@@ -431,6 +432,7 @@ function secrel_cost_submit() {
     var datahourate = document.getElementById("secbill_data_hours_rate").value;
     var mikehourate = document.getElementById("secbill_mike_hours_rate").value;
     var relhourate = document.getElementById("secbill_rel_hours_rate").value;
+    var sphhourate = document.getElementById("secbill_sph_hours_rate").value;
 
     parameters = "PH:" + phcountrate + ":" + phhourate;
     parameters = parameters + "|" + "CCs:" + cccountrate + ":" + cchourate;
@@ -441,6 +443,7 @@ function secrel_cost_submit() {
     parameters = parameters + "|" + "Data Team:" + datacountrate + ":" + datahourate;
     parameters = parameters + "|" + "Mike/Leads (reporting):" + mikecountrate + ":" + mikehourate;
     parameters = parameters + "|" + "Reliance Letter:" + relcountrate + ":" + relhourate;
+    parameters = parameters + "|" + "Supplementary PH Review:" + sphcountrate + ":" + sphhourate;
     PageMethods.InsertUpdateSecuritizationCosting(parameters, secrel_cost_OnSuccess, secrel_cost_OnError);
     return false;
 }
@@ -531,8 +534,8 @@ function BindSecuritization561Costing() {
                 }
 
                 if (blankForNull(value.Description) == "Supplementary PH Review") {
-                    //document.getElementById("secbill_sph_loancount_rate").value = blankForNull(value.RatePerFile);
-                    //document.getElementById("secbill_sph_hours_rate").value = blankForNull(value.HourlyRate);
+                    document.getElementById("secbill_sph_loancount_rate").value = blankForNull(value.RatePerFile);
+                    document.getElementById("secbill_sph_hours_rate").value = blankForNull(value.HourlyRate);
                     document.getElementById("secbill_sph_rateperfile").innerHTML = blankForNull(value.RatePerFile);
                     document.getElementById("secbill_sph_hourlyrate").innerHTML = blankForNull(value.HourlyRate);
                 }

@@ -17,6 +17,8 @@ namespace Vendor_Portal
         {
             FormsAuthentication.SignOut();
             Response.Cookies[FormsAuthentication.FormsCookieName].Expires = DateTime.Now.AddYears(-1);
+            Session.Clear();
+            Session.Abandon();
             try
             {
 

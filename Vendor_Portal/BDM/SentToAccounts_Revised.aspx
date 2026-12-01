@@ -65,6 +65,7 @@
         $(document).ready(function () {
             BindBillingDetailsHeader();
             BindBillingDataGrid_Revised();
+            $('a[href="#loanDetailsTab"]').one('shown.bs.tab', function () { BindLoanDetailsGrid_Revised(); });
             //senttoaccount_eGetVerifiedStatus();
             senttoaccount_generateinvoicenumber();
             otherBillingAmounts_initialize();
@@ -161,6 +162,7 @@
 
         function otherBillingAmounts_checkBefore(action) {
             var context = otherBillingAmounts_pageContext();
+            if (!context.billingPeriod.includes("~")) return action();
             if (context.projectName !== '561') return action();
             PageMethods.CheckOtherBillingAmountExists(context.projectId, context.billingPeriod, function (exists) {
                 if (exists) action();
@@ -256,7 +258,14 @@
                     <button type="button" class="btn btn-primary" onclick="return otherBillingAmounts_save();">Save Other Billing Amounts</button>
                     <hr />
                 </div>
-                <table class="table table-bordered" id="senttoaccount_table" style="width: 100%"></table>
+                <ul class="nav nav-tabs" role="tablist">
+                    <li class="nav-item"><a class="nav-link active" data-toggle="tab" href="#summaryTab">Summary</a></li>
+                    <li class="nav-item"><a class="nav-link" data-toggle="tab" href="#loanDetailsTab">Loan Details</a></li>
+                </ul>
+                <div class="tab-content pt-3">
+                    <div id="summaryTab" class="tab-pane fade show active"><table class="table table-bordered" id="senttoaccount_table" style="width: 100%"></table></div>
+                    <div id="loanDetailsTab" class="tab-pane fade"><table class="table table-bordered" id="senttoaccount_loan_details_table" style="width: 100%"></table></div>
+                </div>
             </div>
         </div>
     </div>

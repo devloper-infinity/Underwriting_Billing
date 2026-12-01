@@ -593,9 +593,69 @@ function bpd_bindSalesInformation() {
         }
     });
     $('#load1').hide();
+    bpd_sales_bindDocumentHistory(ProjectID);
+}
+
+function bpd_sales_bindDocumentHistory(projectID) {
+    var projectName = document.getElementById('bpd_projectno').value;
+    $.ajax({
+        url: "ProjectDetails.aspx/GetSalesDocumentHistory",
+        type: "POST",
+        dataType: "json",
+        data: JSON.stringify({ ProjectID: parseInt(projectID), ProjectName: projectName }),
+        contentType: "application/json; charset=utf-8",
+        success: function (data) {
+            var documents = JSON.parse(data.d || "[]");
+            if ($.fn.DataTable.isDataTable('#bpd_sales_documenttable')) {
+                $('#bpd_sales_documenttable').DataTable().clear().destroy();
+            }
+
+            $('#bpd_sales_documenttable').DataTable({
+                data: documents,
+                order: [[3, 'desc']],
+                columns: [
+                    { data: null, render: function (data, type, row, meta) { return meta.row + 1; } },
+                    { data: 'DocumentType' },
+                    { data: 'OriginalFileName' },
+                    {
+                        data: 'DateAdded',
+                        render: function (data, type) {
+                            if (!data) return '';
+                            var serializedDate = /Date\((\d+)\)/.exec(data);
+                            var date = serializedDate ? new Date(parseInt(serializedDate[1])) : new Date(data);
+                            return type === 'sort' ? date.getTime() : date.toLocaleString();
+                        }
+                    },
+                    { data: 'AddedBy', defaultContent: '' },
+                    {
+                        data: null,
+                        orderable: false,
+                        searchable: false,
+                        render: function (data, type, row) {
+                            if (type !== 'display') return '';
+                            return $('<a/>', {
+                                href: row.DownloadUrl,
+                                download: row.OriginalFileName,
+                                class: 'btn btn-sm btn-primary',
+                                title: 'Download ' + row.OriginalFileName,
+                                text: 'Download'
+                            }).prop('outerHTML');
+                        }
+                    }
+                ]
+            });
+        },
+        error: function (error) {
+            console.error('Unable to load document history.', error.responseText);
+        }
+    });
 }
 
 function bpd_sales_submit() {
+    if (typeof bpd_sales_pendingUploads !== 'undefined' && bpd_sales_pendingUploads > 0) {
+        alert('Please wait for the document upload to finish.');
+        return false;
+    }
     const urlParams = new URLSearchParams(window.location.search);
     const ProjectID = urlParams.get('ProjectID');
     var projectname = document.getElementById("bpd_projectno").value;

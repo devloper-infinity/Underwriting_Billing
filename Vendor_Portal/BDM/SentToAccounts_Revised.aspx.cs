@@ -358,6 +358,26 @@ namespace Vendor_Portal.BDM
             ser.MaxJsonLength = int.MaxValue;
             return ser.Serialize(rows);
         }
+
+        [WebMethod]
+        public static string GetLoanBillingDetails_Revised(string BillingPeriod, int ProjectId)
+        {
+            DataSet ds = new bllTracking().GetLoanBillingDetailsRevised(ProjectId, BillingPeriod);
+            List<Dictionary<string, object>> rows = new List<Dictionary<string, object>>();
+            foreach (DataTable table in ds.Tables)
+            {
+                // Cost procedures may also return a one-row TotalCost result set.
+                if (!table.Columns.Contains("TotalCharges") && !table.Columns.Contains("Total")) continue;
+                foreach (DataRow dr in table.Rows)
+                {
+                    Dictionary<string, object> row = new Dictionary<string, object>();
+                    foreach (DataColumn col in table.Columns) row[col.ColumnName] = dr[col];
+                    rows.Add(row);
+                }
+            }
+            JavaScriptSerializer ser = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+            return ser.Serialize(rows);
+        }
         [WebMethod]
         public static int VerifyOrders(int ProjectID, string ProjectName, string BillingPeriod, string Slot)
         {

@@ -22,6 +22,15 @@
     <link rel="stylesheet" href="../dist/css/bdm-portal.css?v=5">
     <asp:ContentPlaceHolder ID="head" runat="server">
     </asp:ContentPlaceHolder>
+    <% if (!HasFullBdmAccess) { %>
+    <style>
+        #quicklinks, #billingMenu, #reports,
+        #billingheader, #othercosting, #importexcel, #secbilling,
+        #payingEntity, #OtherAmount, #cleanLoanCosting {
+            display: none !important;
+        }
+    </style>
+    <% } %>
     <script>
         $(document).ready(function () {
             var CurrentUser = "<%=HttpContext.Current.User.Identity.Name.ToString() %>";
@@ -48,7 +57,7 @@
     <form id="form1" runat="server">
         <asp:ToolkitScriptManager ID="ToolkitScriptManager1" runat="server" EnablePageMethods="true">
             <Scripts>
-                <asp:ScriptReference Path="~/Scripts/Functions/ProjectDetailsMaster.js?v=1" />
+                <asp:ScriptReference Path="~/Scripts/Functions/ProjectDetailsMaster.js?v=2" />
                 <asp:ScriptReference Path="~/Scripts/Functions/Yettobebilled.js?v=3" />
                 <asp:ScriptReference Path="~/Scripts/Functions/PriceConfiguration.js?v=1" />
                 <asp:ScriptReference Path="~/Scripts/Functions/Reports.js?v=1" />
@@ -61,7 +70,7 @@
             <!-- Navbar -->
             <nav class="main-header navbar navbar-expand-md navbar-light navbar-white bdm-navbar">
                 <div class="container-fluid bdm-shell">
-                    <a href="Dashboard.aspx" class="navbar-brand">
+                    <a href="<%= HasFullBdmAccess ? "Dashboard.aspx" : "ProjectDetailsMaster.aspx" %>" class="navbar-brand">
                         <span class="bdm-logo"><img src="../images/logo.png" alt="Infinity IPS" /></span>
                         <%--<span class="bdm-brand-copy"><strong>Infinity IPS</strong><small>Client Billing Portal</small></span>--%>
                     </a>
@@ -90,7 +99,7 @@
                                     <li id="cleanLoanCosting"><a href="CleanLoanCostingConfiguration.aspx" class="dropdown-item">Clean Loan Costing Configuration</a></li>
                                 </ul>
                             </li>
-                            <li class="nav-item dropdown">
+                            <li class="nav-item dropdown" id="billingMenu">
                                 <a id="pmutilities" href="#" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" class="nav-link dropdown-toggle">Billing</a>
                                 <ul aria-labelledby="pmutilities" class="dropdown-menu border-0 shadow">
                                     <li><a href="Yettobebilled_Revised.aspx" class="dropdown-item">Invoices to be submitted</a></li>

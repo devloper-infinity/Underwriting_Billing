@@ -1,3 +1,6 @@
+USE [InfinityBilling_UW];
+GO
+
 SET XACT_ABORT ON;
 BEGIN TRANSACTION;
 
@@ -70,7 +73,7 @@ RETURN
         SELECT N'Compliance', N'', LEFT(c.SysRemark,CHARINDEX(N'-',c.SysRemark+N'-')-1),
                ISNULL(r.ComplianceRate,0)*COUNT(c.CompEaseID), COUNT(c.CompEaseID), ISNULL(r.ComplianceRate,0), 0
         FROM [Infinity-UWVendorBilling].dbo.ComplianceEase c CROSS JOIN Rates r
-        WHERE c.CABillable=1
+        WHERE TRY_CONVERT(INT,c.CABillable)=1
           AND TRY_CONVERT(DATE,CONCAT(c.Year,RIGHT(N'0'+CONVERT(NVARCHAR(2),CASE c.Month WHEN N'January' THEN 1 WHEN N'February' THEN 2 WHEN N'March' THEN 3 WHEN N'April' THEN 4 WHEN N'May' THEN 5 WHEN N'June' THEN 6 WHEN N'July' THEN 7 WHEN N'August' THEN 8 WHEN N'September' THEN 9 WHEN N'October' THEN 10 WHEN N'November' THEN 11 WHEN N'December' THEN 12 END),2),N'01'),112) BETWEEN @FromDate AND @ToDate
           AND EXISTS (SELECT 1 FROM [Infinity-UWVendorBilling].dbo.Infinity_InvoiceDetails i WHERE i.Month=c.Month AND i.Year=c.Year AND i.InvoiceType=N'Compliance')
         GROUP BY LEFT(c.SysRemark,CHARINDEX(N'-',c.SysRemark+N'-')-1), r.ComplianceRate
@@ -258,7 +261,7 @@ BEGIN
     END
     IF @Vendor=N'Compliance'
     BEGIN
-        SELECT N'Invoice' DetailType,c.InvoiceID,c.Month,c.Year,LEFT(c.SysRemark,CHARINDEX(N'-',c.SysRemark+N'-')-1) Project,c.LoanNo Reference,c.Product Description,CONVERT(DECIMAL(18,2),1) Volume,@Rate Rate,@Rate Amount FROM [Infinity-UWVendorBilling].dbo.ComplianceEase c WHERE c.CABillable=1 AND (@Project IS NULL OR @Project=N'' OR LEFT(c.SysRemark,CHARINDEX(N'-',c.SysRemark+N'-')-1)=@Project) AND TRY_CONVERT(DATE,CONCAT(c.Year,RIGHT(N'0'+CONVERT(NVARCHAR(2),CASE c.Month WHEN N'January' THEN 1 WHEN N'February' THEN 2 WHEN N'March' THEN 3 WHEN N'April' THEN 4 WHEN N'May' THEN 5 WHEN N'June' THEN 6 WHEN N'July' THEN 7 WHEN N'August' THEN 8 WHEN N'September' THEN 9 WHEN N'October' THEN 10 WHEN N'November' THEN 11 WHEN N'December' THEN 12 END),2),N'01'),112) BETWEEN @FromDate AND @ToDate; RETURN;
+        SELECT N'Invoice' DetailType,c.InvoiceID,c.Month,c.Year,LEFT(c.SysRemark,CHARINDEX(N'-',c.SysRemark+N'-')-1) Project,c.LoanNo Reference,c.Product Description,CONVERT(DECIMAL(18,2),1) Volume,@Rate Rate,@Rate Amount FROM [Infinity-UWVendorBilling].dbo.ComplianceEase c WHERE TRY_CONVERT(INT,c.CABillable)=1 AND (@Project IS NULL OR @Project=N'' OR LEFT(c.SysRemark,CHARINDEX(N'-',c.SysRemark+N'-')-1)=@Project) AND TRY_CONVERT(DATE,CONCAT(c.Year,RIGHT(N'0'+CONVERT(NVARCHAR(2),CASE c.Month WHEN N'January' THEN 1 WHEN N'February' THEN 2 WHEN N'March' THEN 3 WHEN N'April' THEN 4 WHEN N'May' THEN 5 WHEN N'June' THEN 6 WHEN N'July' THEN 7 WHEN N'August' THEN 8 WHEN N'September' THEN 9 WHEN N'October' THEN 10 WHEN N'November' THEN 11 WHEN N'December' THEN 12 END),2),N'01'),112) BETWEEN @FromDate AND @ToDate; RETURN;
     END
     IF @Vendor IN(N'LoanLogics',N'LauraMac')
     BEGIN
@@ -278,4 +281,5 @@ BEGIN
 END;
 GO
 
-COMMIT TRANSACTION;
+IF @@TRANCOUNT > 0
+    COMMIT TRANSACTION;

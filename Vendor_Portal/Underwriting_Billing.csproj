@@ -240,6 +240,7 @@
     <Content Include="BDM\Yettobebilled_Revised.aspx" />
     <Content Include="BDM\Yettobebilled.aspx" />
     <Content Include="Database\CleanLoanCostingConfiguration.sql" />
+    <Content Include="Database\SalesDocumentHistory.sql" />
     <Content Include="bin\AjaxControlToolkit.dll" />
     <Content Include="bin\AjaxMin.dll" />
     <Content Include="bin\CRVsPackageLib.dll" />

@@ -15,12 +15,23 @@ namespace Vendor_Portal.BDM
     {
         protected void Page_Load(object sender, EventArgs e)
         {
+            if (!UserHasDashboardAccess())
+                Response.Redirect("ProjectDetailsMaster.aspx", true);
+        }
 
+        private static bool UserHasDashboardAccess()
+        {
+            int employeeId;
+            return Int32.TryParse(HttpContext.Current.User.Identity.Name, out employeeId)
+                && (employeeId == 235 || employeeId == 5 || employeeId == 8128 || employeeId == 12);
         }
 
         [WebMethod]
         public static string GetClientwiseDashboard_ERpData()
         {
+            if (!UserHasDashboardAccess())
+                return "[]";
+
             DataTable dt1 = new bllTracking().GetClientwiseDashboard_ERPData();
             List<Dictionary<string, object>> rows = new List<Dictionary<string, object>>();
             Dictionary<string, object> row;

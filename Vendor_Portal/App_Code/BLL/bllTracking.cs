@@ -382,6 +382,14 @@ namespace Vendor_Portal.App_Code.BLL
         {
             return dalTracking.GetProjectApprovalInformation(PIA_Id);
         }
+        public DataTable GetSalesDocumentHistory(int ProjectApprovalId)
+        {
+            return dalTracking.GetSalesDocumentHistory(ProjectApprovalId);
+        }
+        public void InsertSalesDocumentHistory(int ProjectApprovalId, string DocumentType, string FilePath, string OriginalFileName, int AddedBy)
+        {
+            dalTracking.InsertSalesDocumentHistory(ProjectApprovalId, DocumentType, FilePath, OriginalFileName, AddedBy);
+        }
         public DataTable GetbyProjectApproval_IdReq(int ProjectApproval_Id)
         {
             return dalTracking.GetbyProjectApproval_IdReq(ProjectApproval_Id);
@@ -625,6 +633,10 @@ namespace Vendor_Portal.App_Code.BLL
         public DataTable GetMergedBillingFor561_Revised(string BillingPeriod, int ProjectID)
         {
             return dalTracking.GetMergedBillingFor561_Revised(BillingPeriod, ProjectID);
+        }
+        public DataSet GetLoanBillingDetailsRevised(int ProjectID, string BillingPeriod)
+        {
+            return dalTracking.GetLoanBillingDetailsRevised(ProjectID, BillingPeriod);
         }
         public DataTable GetDirectBillingAttachment(int TrackingSheetID)
         {

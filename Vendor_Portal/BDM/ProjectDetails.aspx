@@ -58,6 +58,14 @@
             font-size: 11px !important;
         }*/
     </style>
+    <% if (!CanViewDealAndRateTabs) { %>
+    <style>
+        #bpd_deal_tab_item, #bpd_rate_tab_item,
+        #custom-tabs-one-profile_deal, #custom-tabs-one-profile_rate {
+            display: none !important;
+        }
+    </style>
+    <% } %>
     <script>
 
         window.onload = function () {
@@ -66,6 +74,19 @@
             document.getElementById('bpd_sales_msaattachment').addEventListener('change', getFileName_sla);
 
         }
+        var bpd_sales_pendingUploads = 0;
+
+        function bpd_sales_uploadStarted() {
+            bpd_sales_pendingUploads++;
+            $('#bpd_sales_btnsubmit').prop('disabled', true).text('Uploading...');
+        }
+
+        function bpd_sales_uploadFinished() {
+            bpd_sales_pendingUploads = Math.max(0, bpd_sales_pendingUploads - 1);
+            if (bpd_sales_pendingUploads === 0)
+                $('#bpd_sales_btnsubmit').prop('disabled', false).text('Add');
+        }
+
         const getFileName_scope = (event) => {
             const files = event.target.files;
             var file = files[0];
@@ -77,12 +98,16 @@
             fd.append(event.target.name, file, "ScopeDoc_" + file.name);
             // create the request
             const xhr = new XMLHttpRequest();
+            bpd_sales_uploadStarted();
 
             xhr.onload = () => {
                 if (xhr.status >= 200 && xhr.status < 300) {
                     // we done!
                 }
+                else alert('Scope document upload failed. Please try again.');
             };
+            xhr.onerror = () => alert('Scope document upload failed. Please try again.');
+            xhr.onloadend = bpd_sales_uploadFinished;
             var url = window.location.href;
             // path to server would be where you'd normally post the form to
             xhr.open('POST', url, true);
@@ -101,12 +126,16 @@
             fd.append(event.target.name, file, "AgreementDoc_" + file.name);
             // create the request
             const xhr = new XMLHttpRequest();
+            bpd_sales_uploadStarted();
 
             xhr.onload = () => {
                 if (xhr.status >= 200 && xhr.status < 300) {
                     // we done!
                 }
+                else alert('NDA upload failed. Please try again.');
             };
+            xhr.onerror = () => alert('NDA upload failed. Please try again.');
+            xhr.onloadend = bpd_sales_uploadFinished;
             var url = window.location.href;
             // path to server would be where you'd normally post the form to
             xhr.open('POST', url, true);
@@ -125,12 +154,16 @@
             fd.append(event.target.name, file, "SLADoc_" + file.name);
             // create the request
             const xhr = new XMLHttpRequest();
+            bpd_sales_uploadStarted();
 
             xhr.onload = () => {
                 if (xhr.status >= 200 && xhr.status < 300) {
                     // we done!
                 }
+                else alert('MSA upload failed. Please try again.');
             };
+            xhr.onerror = () => alert('MSA upload failed. Please try again.');
+            xhr.onloadend = bpd_sales_uploadFinished;
             var url = window.location.href;
             // path to server would be where you'd normally post the form to
             xhr.open('POST', url, true);
@@ -188,10 +221,10 @@
                             <li class="nav-item">
                                 <a class="nav-link" onclick="return bpd_bindSalesInformation();" id="custom-tabs-one-profile-tab_sales" data-toggle="pill" href="#custom-tabs-one-profile_sales" role="tab" aria-controls="custom-tabs-one-profile_sales" aria-selected="false"><b>Sales Information</b></a>
                             </li>
-                            <li class="nav-item">
+                            <li class="nav-item" id="bpd_deal_tab_item">
                                 <a class="nav-link" id="custom-tabs-one-profile-tab_deal" data-toggle="pill" href="#custom-tabs-one-profile_deal" role="tab" aria-controls="custom-tabs-one-profile_deal" aria-selected="false"><b>Deal/ Process Information</b></a>
                             </li>
-                             <li class="nav-item">
+                             <li class="nav-item" id="bpd_rate_tab_item">
                                 <a class="nav-link" id="custom-tabs-one-profile-tab_rate" data-toggle="pill" href="#custom-tabs-one-profile_rate" role="tab" aria-controls="custom-tabs-one-profile_rate" aria-selected="false"><b>Rate Revision Configuration</b></a>
                             </li>
                         </ul>
@@ -394,6 +427,21 @@
                                             <button id="bpd_sales_btnsubmit" name="bpd_sales_btnsubmit" class="btn btn-primary" onclick="return bpd_sales_submit();">Add</button>
                                         </td>
                                     </tr>
+                                </table>
+                                <hr />
+                                <h6><b>Uploaded Document History</b></h6>
+                                <table class="table table-bordered table-striped" id="bpd_sales_documenttable" style="width: 100%">
+                                    <thead>
+                                        <tr>
+                                            <th>Sr. #</th>
+                                            <th>Document Type</th>
+                                            <th>Document</th>
+                                            <th>Date Added</th>
+                                            <th>Added By</th>
+                                            <th>Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody></tbody>
                                 </table>
                             </div>
                             <div class="tab-pane fade" id="custom-tabs-one-profile_deal" role="tabpanel" aria-labelledby="custom-tabs-one-profile_deal">

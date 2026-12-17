@@ -162,6 +162,7 @@
 
         function otherBillingAmounts_checkBefore(action) {
             var context = otherBillingAmounts_pageContext();
+            if (context.projectName == '561' && !context.billingPeriod.includes("~")) return action();
             if (!context.billingPeriod.includes("~")) return action();
             if (context.projectName !== '561') return action();
             PageMethods.CheckOtherBillingAmountExists(context.projectId, context.billingPeriod, function (exists) {
@@ -178,7 +179,7 @@
             return otherBillingAmounts_checkBefore(function () { return senttoaccount_previewinvoice(); });
         }
 
-        function senttoaccount_senttoclient_with_other_billing_check() {
+function senttoaccount_senttoclient_with_other_billing_check() {
             return otherBillingAmounts_checkBefore(function () { return senttoaccount_senttoclient(); });
         }
 

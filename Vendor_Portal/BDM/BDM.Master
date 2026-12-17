@@ -58,7 +58,7 @@
         <asp:ToolkitScriptManager ID="ToolkitScriptManager1" runat="server" EnablePageMethods="true">
             <Scripts>
                 <asp:ScriptReference Path="~/Scripts/Functions/ProjectDetailsMaster.js?v=2" />
-                <asp:ScriptReference Path="~/Scripts/Functions/Yettobebilled.js?v=3" />
+                <asp:ScriptReference Path="~/Scripts/Functions/Yettobebilled.js?v=4" />
                 <asp:ScriptReference Path="~/Scripts/Functions/PriceConfiguration.js?v=1" />
                 <asp:ScriptReference Path="~/Scripts/Functions/Reports.js?v=1" />
                 <asp:ScriptReference Path="~/Scripts/Functions/MergedBilling.js?v=1" />

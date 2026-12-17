@@ -366,8 +366,14 @@ namespace Vendor_Portal.BDM
             List<Dictionary<string, object>> rows = new List<Dictionary<string, object>>();
             foreach (DataTable table in ds.Tables)
             {
-                // Cost procedures may also return a one-row TotalCost result set.
-                if (!table.Columns.Contains("TotalCharges") && !table.Columns.Contains("Total")) continue;
+                // Cost procedures may also return a separate one-row total result set.
+                // Do not require a cost column here: new-tracker procedures (for example
+                // Project 695/2128) return loan identity/date columns only.
+                bool isTotalOnlyResult = table.Columns.Count == 1
+                    && (table.Columns.Contains("TotalCost")
+                        || table.Columns.Contains("GrandTotal")
+                        || table.Columns.Contains("TotalAmount"));
+                if (isTotalOnlyResult) continue;
                 foreach (DataRow dr in table.Rows)
                 {
                     Dictionary<string, object> row = new Dictionary<string, object>();
@@ -692,7 +698,18 @@ namespace Vendor_Portal.BDM
             htParam.Add("OrderCount", OrderCount);
             htParam.Add("IsManual", IsManual);
             htParam.Add("InvoiceNoManual", InvoiceNumber);
-            returnvalue = new bllTracking().UpdateSendToclient_MonthlyBilling(htParam);
+            if (ProjectID != 217)
+            {
+                returnvalue = new bllTracking().UpdateSendToclient_MonthlyBilling(htParam);
+            }
+            else
+            {
+                // Project 667 is the only deal-wise project in the revised
+                // workflow. Every other project remains on monthly billing.
+                htParam.Add("ClientProcess", ProcessName);
+                htParam.Add("Slot", "0");
+                returnvalue = new bllTracking().UpdateSendToclient(htParam);
+            }
             return returnvalue;
         }
 

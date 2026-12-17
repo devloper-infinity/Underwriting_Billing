@@ -241,6 +241,11 @@
     <Content Include="BDM\Yettobebilled.aspx" />
     <Content Include="Database\CleanLoanCostingConfiguration.sql" />
     <Content Include="Database\SalesDocumentHistory.sql" />
+    <Content Include="Database\SyncNewERPTrackerBilling.sql" />
+    <Content Include="Database\usp_GetYettobebilled_Revised_New_1_NewERP.sql" />
+    <Content Include="Database\usp_GetAllMergedBilling_NewERP.sql" />
+    <Content Include="Database\usp_GetActualLoanBilledCount_NewERP.sql" />
+    <Content Include="Database\usp_get561RevisedFormat_NewERP.sql" />
     <Content Include="bin\AjaxControlToolkit.dll" />
     <Content Include="bin\AjaxMin.dll" />
     <Content Include="bin\CRVsPackageLib.dll" />
@@ -2809,6 +2814,7 @@
     <Content Include="Scripts\Functions\AllVendorCosting.js" />
     <Content Include="Database\CostingMaster.sql" />
     <Content Include="Scripts\Functions\Yettobebilled.js" />
+    <Content Include="SsoLogin.aspx" />
     <Content Include="Vendor\AddInvoice.aspx" />
     <Content Include="Vendor\Dashboard.aspx" />
     <Content Include="Vendor\InvoiceApproval.aspx" />
@@ -3054,6 +3060,9 @@
       <DesignTime>True</DesignTime>
       <DependentUpon>561Preview.rpt</DependentUpon>
       <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="SsoLogin.aspx.cs">
+      <DependentUpon>SsoLogin.aspx</DependentUpon>
     </Compile>
     <Compile Include="Vendor\AddInvoice.aspx.cs">
       <DependentUpon>AddInvoice.aspx</DependentUpon>

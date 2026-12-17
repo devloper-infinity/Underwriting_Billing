@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Web;
@@ -22,7 +22,8 @@ namespace Vendor_Portal
 
         protected void Application_BeginRequest(object sender, EventArgs e)
         {
-
+            if (string.Equals(Request.AppRelativeCurrentExecutionFilePath, "~/SsoLogin.aspx", StringComparison.OrdinalIgnoreCase))
+                Context.SkipAuthorization = true;
         }
 
         protected void Application_AuthenticateRequest(object sender, EventArgs e)

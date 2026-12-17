@@ -1943,9 +1943,26 @@ namespace Vendor_Portal.App_Code.DAL
 
         public DataTable GetMergedBillingFor561_Revised(string BillingPeriod, int ProjectID)
         {
+            // The revised page loads this merged summary first. The sync is a
+            // no-op when the passed billing period is before 01-Nov-2026,
+            // so historical billing stays on the old tables.
+            // Project 695 (project name 2128) reads its summary/count/details
+            // directly from OLTracking_UnderwritingBilling. Running the generic
+            // EAV-to-OrderDetail synchronization here is redundant and can hold
+            // locks long enough to block both tabs.
+            if (ProjectID != 695)
+            {
+                SqlCommand sync = SQLHelper.GetCommand(System.Data.CommandType.StoredProcedure, "[usp_SyncNewERPTrackerBilling]");
+                SQLHelper.AddParamToSQLCmd(sync, "@ProjectID", System.Data.SqlDbType.Int, 0, System.Data.ParameterDirection.Input, ProjectID);
+                SQLHelper.AddParamToSQLCmd(sync, "@BillingPeriod", System.Data.SqlDbType.NVarChar, 1000, System.Data.ParameterDirection.Input, BillingPeriod);
+                SQLHelper.ExecuteNonQueryCmdBilling(sync);
+                sync.Dispose();
+            }
+
             SqlCommand cmd = SQLHelper.GetCommand(System.Data.CommandType.StoredProcedure, "[usp_GetAllMergedBilling]");
             SQLHelper.AddParamToSQLCmd(cmd, "@BillingPeriod", System.Data.SqlDbType.NVarChar, 1000, System.Data.ParameterDirection.Input, BillingPeriod);
             SQLHelper.AddParamToSQLCmd(cmd, "@ProjectID", System.Data.SqlDbType.Int, 100, System.Data.ParameterDirection.Input, ProjectID);
+            cmd.CommandTimeout = 120;
 
             DataTable dt = SQLHelper.ExecuteDataTableCmd_billing(cmd);
             return dt;
@@ -1955,6 +1972,7 @@ namespace Vendor_Portal.App_Code.DAL
             SqlCommand cmd = SQLHelper.GetCommand(CommandType.StoredProcedure, "usp_GetLoanBillingDetails_Revised");
             SQLHelper.AddParamToSQLCmd(cmd, "@ProjectID", SqlDbType.Int, 0, ParameterDirection.Input, ProjectID);
             SQLHelper.AddParamToSQLCmd(cmd, "@BillingPeriod", SqlDbType.NVarChar, 1000, ParameterDirection.Input, BillingPeriod);
+            cmd.CommandTimeout = 120;
             return SQLHelper.ExecuteDataSetCmd_Billing(cmd);
         }
 

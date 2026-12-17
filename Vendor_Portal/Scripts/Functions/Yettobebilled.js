@@ -208,10 +208,20 @@ function BindBillingDataGrid_Revised() {
             }
             dataArray = JSON.parse(data.d);
             if (dataArray.length > 0) {
-
-                if (ProjectID == 464 || !(BillingPeriod.includes("~"))) {
-                    $.each(dataArray, function (index, value) {
+                if (ProjectID == 70 && !(BillingPeriod.includes("~"))) {
+                    $.each(dataArray, function(index, value) {
                         TotalCharges += parseFloat(value.TotalCharges);
+                    });
+                }
+                else if (ProjectID == 464 || !(BillingPeriod.includes("~"))) {
+                    $.each(dataArray, function (index, value) {
+                        // Deal-wise project 667 returns the standard costing
+                        // summary columns (LoanCount/Cost/Total). Other legacy
+                        // deal-wise branches return TotalCharges.
+                        var rowTotal = value.TotalCharges != null
+                            ? value.TotalCharges
+                            : value.Total;
+                        TotalCharges += parseFloat(rowTotal || 0);
                     });
                 }
                 else {
@@ -226,7 +236,17 @@ function BindBillingDataGrid_Revised() {
                     document.getElementById("senttoaccount_btnexportloanlist").style.display = 'none';
                 console.log(dataArray);
                 console.log(dataArray[0]);
-                if (ProjectName == "667" || ProjectName == "561")
+                if (ProjectName == "667") {
+                    // A deal can return several costing rows for the same loans.
+                    // Use the largest row count instead of adding the repeated
+                    // count once per configured billing parameter.
+                    var dealLoanCount = 0;
+                    $.each(dataArray, function (index, value) {
+                        dealLoanCount = Math.max(dealLoanCount, parseInt(value.LoanCount || 0, 10));
+                    });
+                    document.getElementById("billdetails_header_ordercount").innerHTML = "Loan Count: " + dealLoanCount;
+                }
+                else if (ProjectName == "561")
                     document.getElementById("billdetails_header_ordercount").innerHTML = "Loan Count: " + dataArray.length;
                 else
                     senttoaccount_bindActualLoanCount(ProjectID, BillingPeriod);
@@ -296,14 +316,44 @@ function BindBillingDataGrid_Revised() {
     return false;
 }
 
+function HideLoanDetailsWaitingPanel() {
+    var $waitingPanel = $('#waitingpanel');
+
+    // Use the modal plug-in first so its normal hidden event/cleanup can run.
+    if ($.fn.modal) $waitingPanel.modal('hide');
+
+    // This application contains both Bootstrap 4 and Bootstrap 5 modal markup.
+    // If the plug-in does not finish hiding the waiting modal, remove only this
+    // stale overlay and its backdrop after the transition interval.
+    window.setTimeout(function () {
+        if ($waitingPanel.hasClass('show') || $waitingPanel.is(':visible')) {
+            $waitingPanel
+                .removeClass('show')
+                .css('display', 'none')
+                .attr('aria-hidden', 'true')
+                .removeAttr('aria-modal');
+        }
+
+        if ($('.modal.show').length === 0) {
+            $('.modal-backdrop').remove();
+            $('body').removeClass('modal-open').css('padding-right', '');
+        }
+    }, 350);
+}
+
 function BindLoanDetailsGrid_Revised() {
     const p = new URLSearchParams(window.location.search);
     const projectId = p.get('ProjectID'), billingPeriod = p.get('BillingPeriod');
+
+    document.getElementById("spntext").innerHTML = "Loading loan details. Please wait";
+    $('#waitingpanel').modal({ backdrop: 'static', keyboard: false });
+
     $.ajax({
         url: "SentToAccounts_Revised.aspx/GetLoanBillingDetails_Revised",
         type: "POST",
         data: JSON.stringify({ ProjectId: parseInt(projectId, 10), BillingPeriod: billingPeriod }),
         dataType: "json", contentType: "application/json; charset=utf-8",
+        timeout: 120000,
         success: function (response) {
             var rows = JSON.parse(response.d), columns = [];
             if ($.fn.dataTable.isDataTable('#senttoaccount_loan_details_table')) $('#senttoaccount_loan_details_table').DataTable().destroy();
@@ -313,6 +363,17 @@ function BindLoanDetailsGrid_Revised() {
                 scrollX: true, scrollY: '350px', scrollCollapse: true, data: rows, columns: columns,
                 buttons: [{ extend: 'excelHtml5', title: (p.get('ProjectName') || '') + '-' + billingPeriod + '-Loan Details', autoFilter: true }]
             });
+        },
+        error: function (xhr) {
+            var message = "Unable to load loan details. Please try again.";
+            if (xhr.statusText === "timeout") message = "Loan details took too long to load. Please try again.";
+            if (xhr.responseJSON && xhr.responseJSON.Message) message = xhr.responseJSON.Message;
+            $('#senttoaccount_loan_details_table').html(
+                '<tbody><tr><td class="text-danger">' + $('<div/>').text(message).html() + '</td></tr></tbody>'
+            );
+        },
+        complete: function () {
+            HideLoanDetailsWaitingPanel();
         }
     });
 }

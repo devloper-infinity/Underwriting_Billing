@@ -50,18 +50,18 @@ BEGIN
                 CAST(CASE WHEN L.ChargeRow <> 1 THEN 0
                           WHEN L.[Clean Loan? (Yes/No)] = 'Yes'
                           THEN COALESCE(CLDeal.CleanLoanRate, CLProject.CleanLoanRate, 0)
-                          ELSE ISNULL(TRY_CONVERT(DECIMAL(18,2), PerLoan.IBV_Remark), 0) END AS DECIMAL(18,2)) AS PerLoanCharge,
+                          ELSE CASE WHEN ISNUMERIC(PerLoan.IBV_Remark) = 1 THEN CONVERT(DECIMAL(18,2), PerLoan.IBV_Remark) ELSE 0 END END AS DECIMAL(18,2)) AS PerLoanCharge,
                 CAST(CASE WHEN L.ChargeRow <> 1 THEN 0
                           WHEN L.[Uninsured Loan? (Yes/No)] = 'No'
-                          THEN ISNULL(TRY_CONVERT(DECIMAL(18,2), Ins.IBV_Remark), 0) ELSE 0 END AS DECIMAL(18,2)) AS InsuranceCharge,
+                          THEN CASE WHEN ISNUMERIC(Ins.IBV_Remark) = 1 THEN CONVERT(DECIMAL(18,2), Ins.IBV_Remark) ELSE 0 END ELSE 0 END AS DECIMAL(18,2)) AS InsuranceCharge,
                 CAST(CASE WHEN L.ChargeRow <> 1 THEN 0
                           WHEN L.[Clean Loan? (Yes/No)] = 'No' AND L.[TRID Charges Applicable? (Yes/No)] = 'Yes'
-                          THEN ISNULL(TRY_CONVERT(DECIMAL(18,2), Trid.IBV_Remark), 0) ELSE 0 END AS DECIMAL(18,2)) AS TridCharge,
+                          THEN CASE WHEN ISNUMERIC(Trid.IBV_Remark) = 1 THEN CONVERT(DECIMAL(18,2), Trid.IBV_Remark) ELSE 0 END ELSE 0 END AS DECIMAL(18,2)) AS TridCharge,
                 CAST(CASE WHEN L.ChargeRow <> 1 THEN 0
                           WHEN L.[Clean Loan? (Yes/No)] = 'No'
                                AND L.[Loan Docs Inventory Charges Applicable (Yes/No)] = 'Yes'
-                          THEN (ISNULL(TRY_CONVERT(DECIMAL(18,2), L.[Loan Docs Inventory (in Mins)]), 0) / 60)
-                               * ISNULL(TRY_CONVERT(DECIMAL(18,2), LoanDocs.IBV_Remark), 0)
+                          THEN (CASE WHEN ISNUMERIC(L.[Loan Docs Inventory (in Mins)]) = 1 THEN CONVERT(DECIMAL(18,2), L.[Loan Docs Inventory (in Mins)]) ELSE 0 END / 60)
+                               * CASE WHEN ISNUMERIC(LoanDocs.IBV_Remark) = 1 THEN CONVERT(DECIMAL(18,2), LoanDocs.IBV_Remark) ELSE 0 END
                           ELSE 0 END AS DECIMAL(18,2)) AS DocumentCharge
             FROM LoanData L
             LEFT JOIN dbo.InfinityBilling_CleanLoanCostingMaster CLDeal
@@ -101,8 +101,10 @@ BEGIN
         DECLARE @IncludeDocument BIT = 0;
 
         SELECT TOP (1) @InvoiceAmount =
-               ISNULL(TRY_CONVERT(DECIMAL(18,2), NULLIF(Invoice_Amount, N'')),
-                      TRY_CONVERT(DECIMAL(18,2), TotalAmount))
+               CASE WHEN ISNUMERIC(NULLIF(Invoice_Amount, N'')) = 1
+                    THEN CONVERT(DECIMAL(18,2), Invoice_Amount)
+                    WHEN ISNUMERIC(TotalAmount) = 1
+                    THEN CONVERT(DECIMAL(18,2), TotalAmount) ELSE 0 END
         FROM dbo.InfinityBilling_InvoiceMaster
         WHERE ProjectID = @ProjectID AND BillingPeriod = @BillingPeriod
           AND ISNULL(DFlag, 0) = 0
@@ -137,8 +139,11 @@ BEGIN
                   + [TRID loan Charges] + [Loan Document Inventory Charges];
 
         DECLARE @OtherBillingPeriod NVARCHAR(100);
-        DECLARE @PeriodStart DATE = TRY_CONVERT(DATE,
-            LTRIM(RTRIM(LEFT(@BillingPeriod, CHARINDEX('~', @BillingPeriod) - 1))), 106);
+        DECLARE @PeriodText NVARCHAR(1000) =
+            LTRIM(RTRIM(LEFT(@BillingPeriod, CHARINDEX('~', @BillingPeriod) - 1)));
+        IF ISDATE(@PeriodText) = 0
+            THROW 50001, 'A valid monthly billing period is required.', 1;
+        DECLARE @PeriodStart DATE = CONVERT(DATE, @PeriodText, 106);
         SET @OtherBillingPeriod = DATENAME(MONTH, @PeriodStart) + N'~'
                                 + CONVERT(NVARCHAR(4), YEAR(@PeriodStart));
 
@@ -157,7 +162,7 @@ BEGIN
         SELECT 0, DisplayName, ChargeType, N'', N'',
                N'', N'', N'', N'', N'', N'', N'', N'', N'', N'',
                0, 0, 0, 0,
-               ISNULL(TRY_CONVERT(DECIMAL(18,2), Amount), 0), N'', 1
+               CASE WHEN ISNUMERIC(Amount) = 1 THEN CONVERT(DECIMAL(18,2), Amount) ELSE 0 END, N'', 1
         FROM dbo.InfinityBilling_OtherBillingAmount
         WHERE BillingPeriod = @OtherBillingPeriod
           AND (ProjectId = CONVERT(NVARCHAR(20), @ProjectID) OR ProjectId IS NULL)
@@ -174,50 +179,136 @@ BEGIN
                [Uninsured Loan? (Yes/No)]
         FROM #MonthlyResult
         ORDER BY OtherBillingSort, TrackingSheetID;
-        SELECT TOP (1)
-               ISNULL(TRY_CONVERT(DECIMAL(18,2), NULLIF(Invoice_Amount, N'')),
-                      TRY_CONVERT(DECIMAL(18,2), TotalAmount)) AS TotalCost
-        FROM dbo.InfinityBilling_InvoiceMaster
-        WHERE ProjectID = @ProjectID
-          AND BillingPeriod = @BillingPeriod
-          AND ISNULL(DFlag, 0) = 0
-        ORDER BY InvoiceID DESC;
+        SELECT ISNULL
+        (
+            (
+                SELECT TOP (1)
+                    CASE WHEN ISNUMERIC(NULLIF(Invoice_Amount, N'')) = 1
+                         THEN CONVERT(DECIMAL(18,2), Invoice_Amount)
+                         WHEN ISNUMERIC(TotalAmount) = 1
+                         THEN CONVERT(DECIMAL(18,2), TotalAmount) ELSE 0 END
+                FROM dbo.InfinityBilling_InvoiceMaster
+                WHERE ProjectID = @ProjectID
+                  AND BillingPeriod = @BillingPeriod
+                  AND ISNULL(DFlag, 0) = 0
+                ORDER BY InvoiceID DESC
+            ), 0
+        ) AS TotalCost;
         RETURN;
     END;
 
-    /* Other projects: return the archived loan-level fields with their existing
-       configured Excel headings.  This remains read-only and month-specific. */
+    /* Other projects: return only fields configured for billing, followed by
+       the old Excel contract columns Price, Criteria and TotalCharges. */
     DECLARE @Columns NVARCHAR(MAX);
     DECLARE @Sql NVARCHAR(MAX);
+    DECLARE @MappedProjectID INT = CASE WHEN @ProjectID = 171 THEN 83 ELSE @ProjectID END;
+    DECLARE @DealColumn SYSNAME;
+    DECLARE @ProcessColumn SYSNAME;
+    DECLARE @DescriptionColumn SYSNAME;
 
     SELECT @Columns = STUFF((
         SELECT N',' + QUOTENAME(M.ColumnName) + N' AS ' + QUOTENAME(M.FieldName)
         FROM
         (
-            SELECT DISTINCT C.ColumnName,
-                   (SELECT DFM.FieldName
-                    FROM InfinityERP.dbo.WBT_DomianWiseFieldMaster DFM
-                    WHERE DFM.DomainFieldID = PWF.FieldName) AS FieldName,
-                   CM.ProjectFieldID
+            SELECT C.ColumnName, Config.FieldName, CM.ProjectFieldID,
+                   ROW_NUMBER() OVER (PARTITION BY C.ColumnName ORDER BY CM.ProjectFieldID) AS RN
             FROM InfinityERP.dbo.WBT_ColumnMapping CM
             INNER JOIN InfinityERP.dbo.WBT_ColumnMaster C
                 ON C.ColumnId = CM.CoumnID
             INNER JOIN InfinityERP.dbo.WBT_ProjectWiseFieldMaster PWF
                 ON PWF.ProjectFieldId = CM.ProjectFieldID
-            WHERE PWF.ProjectId = REPLACE(@ProjectID, 171, 83)
+            INNER JOIN InfinityERP.dbo.WBT_DomianWiseFieldMaster DomainField
+                ON DomainField.DomainFieldID = PWF.FieldName
+            INNER JOIN InfinityERP.dbo.WBT_ProjectTrackingFieldConfig Config
+                ON Config.ProjectID = PWF.ProjectId
+               AND Config.IsDeleted = 0
+               AND Config.IsForBilling = 1
+               AND Config.IsBillingField = 0
+               AND LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(Config.FieldName,
+                         N' ', N''), N'#', N'no'), N'.', N''), N'-', N''), N'_', N'')) =
+                   LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(DomainField.FieldName,
+                         N' ', N''), N'#', N'no'), N'.', N''), N'-', N''), N'_', N''))
+            WHERE PWF.ProjectId = @MappedProjectID
+              AND ISNULL(CM.isDelete, 0) = 0
               AND C.ColumnName <> N'ProjectID'
         ) M
-        WHERE M.FieldName IS NOT NULL
+        WHERE M.FieldName IS NOT NULL AND M.RN = 1
         ORDER BY M.ProjectFieldID
         FOR XML PATH(''), TYPE).value('.', 'NVARCHAR(MAX)'), 1, 1, N'');
 
     IF NULLIF(@Columns, N'') IS NULL
         THROW 50002, 'No configured loan-level fields were found for this project.', 1;
 
-    SET @Sql = N'SELECT TrackingSheetID,' + @Columns
-             + N' FROM dbo.InfinityBilling_OrderDetail_MonthlyBilling'
-             + N' WHERE ProjectID = @PProjectID AND BillingPeriod = @PBillingPeriod;'
-             + N' SELECT CAST(0 AS DECIMAL(18,2)) AS TotalCost;';
+    SELECT TOP (1) @DealColumn = C.ColumnName
+    FROM InfinityERP.dbo.WBT_ColumnMapping CM
+    INNER JOIN InfinityERP.dbo.WBT_ColumnMaster C ON C.ColumnId = CM.CoumnID
+    INNER JOIN InfinityERP.dbo.WBT_ProjectWiseFieldMaster PWF ON PWF.ProjectFieldId = CM.ProjectFieldID
+    INNER JOIN InfinityERP.dbo.WBT_DomianWiseFieldMaster D ON D.DomainFieldID = PWF.FieldName
+    WHERE PWF.ProjectId = @MappedProjectID AND ISNULL(CM.isDelete,0)=0
+      AND LOWER(REPLACE(REPLACE(D.FieldName,N' ',N''),N'#',N'no')) = N'dealno';
+
+    SELECT TOP (1) @ProcessColumn = C.ColumnName
+    FROM InfinityERP.dbo.WBT_ColumnMapping CM
+    INNER JOIN InfinityERP.dbo.WBT_ColumnMaster C ON C.ColumnId = CM.CoumnID
+    INNER JOIN InfinityERP.dbo.WBT_ProjectWiseFieldMaster PWF ON PWF.ProjectFieldId = CM.ProjectFieldID
+    INNER JOIN InfinityERP.dbo.WBT_DomianWiseFieldMaster D ON D.DomainFieldID = PWF.FieldName
+    WHERE PWF.ProjectId = @MappedProjectID AND ISNULL(CM.isDelete,0)=0
+      AND LOWER(REPLACE(D.FieldName,N' ',N'')) = N'process';
+
+    SELECT TOP (1) @DescriptionColumn = C.ColumnName
+    FROM InfinityERP.dbo.WBT_ColumnMapping CM
+    INNER JOIN InfinityERP.dbo.WBT_ColumnMaster C ON C.ColumnId = CM.CoumnID
+    INNER JOIN InfinityERP.dbo.WBT_ProjectWiseFieldMaster PWF ON PWF.ProjectFieldId = CM.ProjectFieldID
+    INNER JOIN InfinityERP.dbo.WBT_DomianWiseFieldMaster D ON D.DomainFieldID = PWF.FieldName
+    WHERE PWF.ProjectId = @MappedProjectID AND ISNULL(CM.isDelete,0)=0
+      AND LOWER(REPLACE(D.FieldName,N' ',N'')) = N'descriptionofservices';
+
+    DECLARE @DealExpression NVARCHAR(300) = CASE WHEN @DealColumn IS NULL THEN N'N'''''
+        ELSE N'Detail.' + QUOTENAME(@DealColumn) END;
+    DECLARE @ProcessExpression NVARCHAR(300) = CASE WHEN @ProcessColumn IS NULL THEN N'N'''''
+        ELSE N'Detail.' + QUOTENAME(@ProcessColumn) END;
+    DECLARE @DescriptionExpression NVARCHAR(300) = CASE WHEN @DescriptionColumn IS NULL THEN N'N'''''
+        ELSE N'Detail.' + QUOTENAME(@DescriptionColumn) END;
+
+    SET @Sql = N'SELECT Detail.TrackingSheetID,' + @Columns + N',
+        CAST(CASE WHEN ISNUMERIC(REPLACE(REPLACE(Cost.IBV_Remark,N''$'',N''''),N'','',N''''))=1
+                  THEN CONVERT(DECIMAL(18,2),REPLACE(REPLACE(Cost.IBV_Remark,N''$'',N''''),N'','',N'''')) ELSE 0 END AS DECIMAL(18,2)) AS Price,
+        ISNULL(CASE WHEN Cost.IBV_ParameterId=1 THEN N''Other''
+                    ELSE REPLACE(REPLACE(REPLACE(Cost.IBV_CostingColumn,N''&amp;'',N''&''),N''&lt;'',N''<''),N''&gt;'',N''>'') END,N''Other'') AS Criteria,
+        CAST(CASE WHEN ISNUMERIC(REPLACE(REPLACE(Cost.IBV_Remark,N''$'',N''''),N'','',N''''))=1
+                  THEN CONVERT(DECIMAL(18,2),REPLACE(REPLACE(Cost.IBV_Remark,N''$'',N''''),N'','',N'''')) ELSE 0 END AS DECIMAL(18,2)) AS TotalCharges
+      FROM dbo.InfinityBilling_OrderDetail_MonthlyBilling Detail
+      OUTER APPLY
+      (
+          SELECT TOP (1) Rate.IBV_Remark,Rate.IBV_CostingColumn,Rate.IBV_ParameterId
+          FROM dbo.InfinityBilling_ParametersValuesCostingUW Rate
+          WHERE Rate.IBV_ERPProjectId=@PProjectID
+            AND Rate.IBV_IsApplicable=N''Yes''
+            AND Rate.IBV_CostingColumn IS NOT NULL
+            AND (Rate.IBV_ClientProcess=' + @DealExpression + N'
+                 OR Rate.IBV_ClientProcess=' + @ProcessExpression + N')
+            AND
+            (
+                REPLACE(REPLACE(REPLACE(Rate.IBV_CostingColumn,N''&amp;'',N''&''),N''&lt;'',N''<''),N''&gt;'',N''>'')=' + @DescriptionExpression + N'
+                OR Rate.IBV_ParameterId=1
+            )
+          ORDER BY CASE WHEN REPLACE(REPLACE(REPLACE(Rate.IBV_CostingColumn,N''&amp;'',N''&''),N''&lt;'',N''<''),N''&gt;'',N''>'')=' + @DescriptionExpression + N' THEN 0 ELSE 1 END,
+                   CASE WHEN Rate.IBV_ClientProcess=' + @DealExpression + N' THEN 0 ELSE 1 END,
+                   Rate.IBV_ParameterId
+      ) Cost
+      WHERE Detail.ProjectID=@PProjectID AND Detail.BillingPeriod=@PBillingPeriod;
+
+      SELECT ISNULL
+      (
+          (
+              SELECT TOP (1)
+                  CASE WHEN ISNUMERIC(NULLIF(Invoice_Amount,N''''))=1 THEN CONVERT(DECIMAL(18,2),Invoice_Amount)
+                       WHEN ISNUMERIC(TotalAmount)=1 THEN CONVERT(DECIMAL(18,2),TotalAmount) ELSE 0 END
+              FROM dbo.InfinityBilling_InvoiceMaster
+              WHERE ProjectID=@PProjectID AND BillingPeriod=@PBillingPeriod AND ISNULL(DFlag,0)=0
+              ORDER BY InvoiceID DESC
+          ),0
+      ) AS TotalCost;';
 
     EXEC sys.sp_executesql @Sql,
          N'@PProjectID INT, @PBillingPeriod NVARCHAR(1000)',
